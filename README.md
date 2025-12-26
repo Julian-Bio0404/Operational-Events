@@ -1,6 +1,6 @@
 # operational-events
 
-This Django project ships with two core apps (`events` and `users` under `apps/`) and is ready to run locally via Docker Compose plus a minimal GitHub Actions workflow.
+This Django project ships with two core apps (`events` and `users` under `apps/`) and is ready to run locally via Docker Compose.
 
 ## Requirements
 
@@ -40,8 +40,6 @@ To reset the database and load demo records (licenses, warehouses, customers, su
 ```bash
 docker compose -f docker-local.yml exec django python manage.py seed_data
 ```
-
-If you're running the project locally (not in Docker), execute `python manage.py seed_data` from the repo root after activating your environment.
 
 ## Admin Login
 
@@ -99,3 +97,6 @@ Creates an operational event (collection, transfer, sale, or adjustment). Minima
 ```
 
 The response includes the created event with Unix `event_timestamp`, ISO `created_at`, and serialized objects for license, warehouse, item, supplier, etc. Required fields vary depending on `event_type` (e.g., `supplier` + `collected_quantity` for collections, `customer` + `sold_quantity` + `unit_price` for sales, etc.), and validation errors call out the missing pieces explicitly. Remember to include the token in the `Authorization` header when calling this endpoint.
+
+The IDs of the objects you need to create events can be found in the admin: http://localhost:8000/admin/ once you have executed the seed data command.
+
