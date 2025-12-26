@@ -6,27 +6,31 @@ from apps.common.models import BaseAbstractModel
 class License(BaseAbstractModel):
     """Represents a license that owns warehouses and items."""
 
+    class Status(models.TextChoices):
+        """Status choices."""
+
+        ACTIVE = "active", "active"
+        INACTIVE = "inactive", "inactive"
+
     name = models.CharField(max_length=255)
 
-    status = models.CharField(max_length=50)
+    status = models.CharField(
+        max_length=8,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+    )
 
     def __str__(self) -> str:
         return self.name
 
 
 class Warehouse(BaseAbstractModel):
-    """Physical location that stores inventory under a license."""
-
-    license = models.ForeignKey(
-        "events.License",
-        on_delete=models.PROTECT,
-        related_name="warehouses",
-    )
+    """Physical location that stores inventory."""
 
     name = models.CharField(max_length=255)
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.license.name})"
+        return self.name
 
 
 class Supplier(BaseAbstractModel):

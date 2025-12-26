@@ -3,22 +3,63 @@ from rest_framework import serializers
 
 from apps.events.models import (
     AdjustmentEvent,
-    CollectionEvent,
+    Customer,
     InventoryMovement,
     Item,
     License,
     OperationalEvent,
     SaleEvent,
+    Supplier,
     TransferEvent,
     Warehouse,
 )
 
 
-class OperationalEventSerializer(serializers.ModelSerializer):
-    """Serialize and validate operational events for API usage."""
+class LicenseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = License
+        fields = ("id", "name", "status")
 
+
+class WarehouseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Warehouse
+        fields = ("id", "name")
+
+
+class ItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Item
+        fields = ("id", "sku", "name")
+
+
+class SupplierSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Supplier
+        fields = ("id", "name", "email")
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Customer
+        fields = ("id", "name", "email")
+
+
+class EventBaseSerializer(serializers.ModelSerializer):
     event_timestamp = serializers.SerializerMethodField()
     created_at = serializers.SerializerMethodField()
+
+    def get_event_timestamp(self, instance):
+        if instance.event_timestamp is None:
+            return None
+        return int(instance.event_timestamp.timestamp())
+
+    def get_created_at(self, instance):
+        return instance.created.isoformat()
+
+
+class EventCreateSerializer(EventBaseSerializer):
+    """Serializer used to validate and create operational events."""
 
     license = serializers.PrimaryKeyRelatedField(
         queryset=License.objects.all(),
@@ -66,17 +107,11 @@ class OperationalEventSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "event_timestamp", "created_at")
 
-    def get_event_timestamp(self, instance):
-        if instance.event_timestamp is None:
-            return None
-        return int(instance.event_timestamp.timestamp())
-
-    def get_created_at(self, instance):
-        return instance.created.isoformat()
-
     def validate_license(self, value):
-        if value.status != "active":
-            raise serializers.ValidationError("License is not active.")
+        if value.status != License.Status.ACTIVE:
+            raise serializers.ValidationError(
+                f"License must be {License.Status.ACTIVE.label} to create events."
+            )
         return value
 
     def create(self, validated_data):
@@ -88,8 +123,6 @@ class OperationalEventSerializer(serializers.ModelSerializer):
         return event
 
     def validate(self, attrs):
-        """Provide user-friendly validation per event type before DB constraints."""
-
         event_type = attrs.get("event_type")
         errors = {}
 
@@ -187,6 +220,42 @@ class OperationalEventSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class EventModelSerializer(EventBaseSerializer):
+    """Serializer used when returning operational events."""
+
+    license = LicenseSerializer(read_only=True)
+    warehouse = WarehouseSerializer(read_only=True)
+    item = ItemSerializer(read_only=True)
+    supplier = SupplierSerializer(read_only=True)
+    source_warehouse = WarehouseSerializer(read_only=True)
+    target_warehouse = WarehouseSerializer(read_only=True)
+    customer = CustomerSerializer(read_only=True)
+
+    class Meta:
+        model = OperationalEvent
+        fields = (
+            "id",
+            "license",
+            "warehouse",
+            "item",
+            "event_type",
+            "event_timestamp",
+            "supplier",
+            "collected_quantity",
+            "source_warehouse",
+            "target_warehouse",
+            "transferred_quantity",
+            "customer",
+            "sold_quantity",
+            "unit_price",
+            "reason",
+            "adjusted_quantity",
+            "adjustment_direction",
+            "created_at",
+        )
+        read_only_fields = fields
+
+
 def apply_inventory_impact(event: OperationalEvent) -> None:
     """Create inventory movement records depending on event type."""
 
@@ -199,7 +268,7 @@ def apply_inventory_impact(event: OperationalEvent) -> None:
 
     event.refresh_from_db()
 
-    def adj_direction(evt):
+    def adjustment_handler(evt):
         adjustment = AdjustmentEvent.objects.get(pk=evt.pk)
         movement_type = (
             InventoryMovement.MovementType.IN
@@ -227,17 +296,18 @@ def apply_inventory_impact(event: OperationalEvent) -> None:
 
     def transfer_handler(evt):
         transfer = TransferEvent.objects.get(pk=evt.pk)
-        base = {
-            "movement_type": InventoryMovement.MovementType.OUT,
-            "warehouse": transfer.source_warehouse,
-            "quantity": transfer.transferred_quantity,
-        }
-        inbound = {
-            "movement_type": InventoryMovement.MovementType.IN,
-            "warehouse": transfer.target_warehouse,
-            "quantity": transfer.transferred_quantity,
-        }
-        return [base, inbound]
+        return [
+            {
+                "movement_type": InventoryMovement.MovementType.OUT,
+                "warehouse": transfer.source_warehouse,
+                "quantity": transfer.transferred_quantity,
+            },
+            {
+                "movement_type": InventoryMovement.MovementType.IN,
+                "warehouse": transfer.target_warehouse,
+                "quantity": transfer.transferred_quantity,
+            },
+        ]
 
     handlers = {
         OperationalEvent.EventType.COLLECTION: lambda evt: [
@@ -249,7 +319,7 @@ def apply_inventory_impact(event: OperationalEvent) -> None:
         ],
         OperationalEvent.EventType.TRANSFER: transfer_handler,
         OperationalEvent.EventType.SALE: sale_handler,
-        OperationalEvent.EventType.ADJUSTMENT: adj_direction,
+        OperationalEvent.EventType.ADJUSTMENT: adjustment_handler,
     }
 
     events_data = handlers.get(event.event_type, lambda evt: [])(event)

@@ -18,39 +18,45 @@ from apps.events.models import (
 
 @admin.register(License)
 class LicenseAdmin(ModelAdmin):
-    list_display = ("name", "status", "created")
+    list_display = ("id", "name", "status", "created")
     search_fields = ("name", "status")
 
 
 @admin.register(Warehouse)
 class WarehouseAdmin(ModelAdmin):
-    list_display = ("name", "license", "created")
+    list_display = ("id", "name", "created")
     search_fields = ("name",)
-    list_filter = ("license",)
 
 
 @admin.register(Supplier)
 class SupplierAdmin(ModelAdmin):
-    list_display = ("name", "email", "created")
+    list_display = ("id", "name", "email", "created")
     search_fields = ("name", "email")
 
 
 @admin.register(Item)
 class ItemAdmin(ModelAdmin):
-    list_display = ("sku", "name", "created")
+    list_display = ("id", "sku", "name", "created")
     search_fields = ("sku", "name")
 
 
 @admin.register(Customer)
 class CustomerAdmin(ModelAdmin):
-    list_display = ("name", "email", "created")
+    list_display = ("id", "name", "email", "created")
     search_fields = ("name", "email")
 
 
 class OperationalEventProxyAdmin(ModelAdmin):
     event_type_value = None
     exclude = ("event_type",)
-    list_display = ("event_timestamp", "license", "warehouse", "item", "created_by")
+    list_display = (
+        "id",
+        "event_timestamp",
+        "license",
+        "warehouse",
+        "item",
+        "created_by",
+    )
     list_filter = ("license", "warehouse", "created_by")
     search_fields = ("item__name", "license__name", "warehouse__name")
 
@@ -127,6 +133,6 @@ class AdjustmentEventAdmin(OperationalEventProxyAdmin):
 
 @admin.register(InventoryMovement)
 class InventoryMovementAdmin(ModelAdmin):
-    list_display = ("movement_type", "item", "warehouse", "created")
+    list_display = ("id", "movement_type", "item", "warehouse", "created")
     list_filter = ("movement_type", "license")
     search_fields = ("item__name",)

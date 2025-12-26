@@ -36,6 +36,6 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
     readonly_fields = ("created", "updated", "last_login", "date_joined")
-    list_display = ("email", "username", "first_name", "last_name", "is_staff", "created")
+    list_display = ("id", "email", "username", "first_name", "last_name", "is_staff", "created")
     search_fields = ("email", "username", "first_name", "last_name")
     ordering = ("email",)
