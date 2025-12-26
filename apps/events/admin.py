@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from apps.events.models import (
     AdjustmentEvent,
@@ -16,37 +17,37 @@ from apps.events.models import (
 
 
 @admin.register(License)
-class LicenseAdmin(admin.ModelAdmin):
+class LicenseAdmin(ModelAdmin):
     list_display = ("name", "status", "created")
     search_fields = ("name", "status")
 
 
 @admin.register(Warehouse)
-class WarehouseAdmin(admin.ModelAdmin):
+class WarehouseAdmin(ModelAdmin):
     list_display = ("name", "license", "created")
     search_fields = ("name",)
     list_filter = ("license",)
 
 
 @admin.register(Supplier)
-class SupplierAdmin(admin.ModelAdmin):
+class SupplierAdmin(ModelAdmin):
     list_display = ("name", "email", "created")
     search_fields = ("name", "email")
 
 
 @admin.register(Item)
-class ItemAdmin(admin.ModelAdmin):
+class ItemAdmin(ModelAdmin):
     list_display = ("sku", "name", "created")
     search_fields = ("sku", "name")
 
 
 @admin.register(Customer)
-class CustomerAdmin(admin.ModelAdmin):
+class CustomerAdmin(ModelAdmin):
     list_display = ("name", "email", "created")
     search_fields = ("name", "email")
 
 
-class OperationalEventProxyAdmin(admin.ModelAdmin):
+class OperationalEventProxyAdmin(ModelAdmin):
     event_type_value = None
     exclude = ("event_type",)
     list_display = ("event_timestamp", "license", "warehouse", "item", "created_by")
@@ -125,7 +126,7 @@ class AdjustmentEventAdmin(OperationalEventProxyAdmin):
 
 
 @admin.register(InventoryMovement)
-class InventoryMovementAdmin(admin.ModelAdmin):
+class InventoryMovementAdmin(ModelAdmin):
     list_display = ("movement_type", "item", "warehouse", "created")
     list_filter = ("movement_type", "license")
     search_fields = ("item__name",)

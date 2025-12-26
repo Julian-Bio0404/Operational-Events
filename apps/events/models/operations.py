@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.common.models import BaseAbstractModel
 
@@ -45,7 +46,7 @@ class OperationalEvent(BaseAbstractModel):
         choices=EventType.choices,
     )
 
-    event_timestamp = models.DateTimeField()
+    event_timestamp = models.DateTimeField(default=timezone.now)
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -134,6 +135,19 @@ class OperationalEvent(BaseAbstractModel):
 
     def __str__(self) -> str:
         return f"{self.get_event_type_display()} - {self.item.name}"
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        if not self.reason:
+            self.reason = None
+        if is_new and not self.event_timestamp:
+            self.event_timestamp = timezone.now()
+        super().save(*args, **kwargs)
+        if is_new:
+            self.__class__.objects.filter(pk=self.pk).update(
+                event_timestamp=self.created
+            )
+            self.event_timestamp = self.created
 
     class Meta:
         constraints = [
